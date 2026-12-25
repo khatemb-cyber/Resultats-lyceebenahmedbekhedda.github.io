@@ -3,31 +3,46 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>نتائج الرياضيات</title>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<title>منصة نتائج الرياضيات</title>
 <style>
-:root{--ink:#14305c;--paper:#fff;--grid:#dbe7f5;--red:#b3261e;--line:#9db4d4}
 *{box-sizing:border-box}
-body{margin:0;padding:24px 14px;font-family:Tajawal,Tahoma,sans-serif;color:var(--ink);background-color:var(--paper);
-  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
-main{max-width:520px;margin:auto;background:var(--paper);border:2px solid var(--ink);border-inline-start:8px double var(--red);padding:22px}
-h1{font-family:Amiri,serif;margin:0 0 18px;font-size:2rem}
-h2{font-size:1.15rem;margin:24px 0 8px}
-label{display:block;margin:12px 0 4px;font-weight:700}
-input{width:100%;padding:11px;font:inherit;border:1px solid var(--line);direction:ltr}
-button{font:inherit;font-weight:700;padding:11px 20px;margin-top:16px;border:0;background:var(--ink);color:#fff;cursor:pointer}
-input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-table{width:100%;border-collapse:collapse}
-th,td{border:1px solid var(--line);padding:8px 10px;text-align:right}
-td{width:35%;text-align:center;direction:ltr}
-.avg th,.avg td{color:var(--red);font-weight:700;font-size:1.15rem}
-#msg{color:var(--red);min-height:1.4em}
+body{margin:0;padding:12px;background:#f2f2f2;font-family:Tajawal,Tahoma,Arial,sans-serif;color:#1c2b3a}
+main{max-width:1100px;margin:auto;background:#fff;padding:12px;border-radius:6px;box-shadow:0 1px 8px #0002;text-align:center}
+header{background:linear-gradient(to right,#0b7a3b,#1976d2);color:#fff;border-radius:5px;padding:12px;line-height:1.7}
+header h1,header h2{margin:0;font-size:1.05rem}
+header svg{width:48px;height:32px}
+header small{display:block}
+form#login{max-width:340px;margin:20px auto;text-align:right}
+input,textarea,select{font:inherit;padding:9px;border:1px solid #999;border-radius:4px}
+#login input,textarea{width:100%}
+label{display:block;margin:10px 0 4px;font-weight:bold}
+button{font:inherit;font-weight:bold;border:0;border-radius:4px;padding:9px 18px;margin:8px 4px;color:#fff;background:#1565c0;cursor:pointer}
+#send{background:#28a745}#cert{background:#b8860b}#out{background:#dc3545}
+:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
+.bar{background:#e3f2fd;padding:10px;border-radius:4px;font-weight:bold;margin:10px 0}
+.title{background:#fff3cd;border:1px solid #ffc107;padding:10px;border-radius:5px;font-weight:bold;max-width:820px;margin:10px auto}
+table{width:100%;max-width:1070px;margin:auto;border-collapse:collapse}
+th,td{border:1px solid #999;padding:8px}
+thead th{background:#1565c0;color:#fff}
+tbody th{font-weight:normal;width:32%}
+tbody tr:nth-child(even){background:#f7faff}
+.note{background:#f8f9fa;border:1px solid #ddd;border-radius:6px;padding:12px;max-width:900px;margin:20px auto}
+.note h3{color:#1565c0;margin:4px}
+#msg,#etat{color:#b3261e;min-height:1.4em}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <h1>نتائج الرياضيات</h1>
+  <header>
+    <svg viewBox="0 0 150 100" role="img" aria-label="العلم الجزائري"><rect width="75" height="100" fill="#006233"/><rect x="75" width="75" height="100" fill="#fff"/><mask id="hm"><rect width="150" height="100" fill="#fff"/><circle cx="81.25" cy="50" r="20" fill="#000"/></mask><circle cx="75" cy="50" r="25" fill="#d21034" mask="url(#hm)"/><polygon id="star" fill="#d21034"/></svg>
+    <h1>الجمهورية الجزائرية الديمقراطية الشعبية</h1>
+    <h2>وزارة التربية الوطنية</h2>
+    <h2>ثانوية الشهيد بن أحمد بخدة - زمورة</h2>
+    <h2>منصة عرض نتائج مادة الرياضيات</h2>
+    <small id="annee"></small>
+    <small id="clock"></small>
+  </header>
 
   <form id="login">
     <label for="u">اسم المستخدم</label>
@@ -38,12 +53,21 @@ td{width:35%;text-align:center;direction:ltr}
   </form>
 
   <section id="space" hidden>
-    <strong id="name"></strong>
-    <div id="info"></div>
-    <div id="results"></div>
-    <button id="out" type="button">خروج</button>
+    <p><label for="tri" style="display:inline">اختر الفصل الدراسي:</label>
+      <select id="tri"><option>الفصل الأول</option><option>الفصل الثاني</option><option>الفصل الثالث</option></select></p>
+    <div class="bar" id="name"></div>
+    <div class="title" id="title"></div>
+    <table><thead><tr><th>البيان</th><th>النتيجة</th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="note">
+      <h3>📝 ملاحظات أو اقتراحات</h3>
+      <label for="texte">يمكنك كتابة ملاحظة أو اقتراح أو استفسار، وسيطلع عليه الأستاذ.</label>
+      <textarea id="texte" rows="2" maxlength="1000" placeholder="اكتب رسالتك هنا..."></textarea>
+      <button id="send" type="button">📩 إرسال الرسالة</button>
+      <div id="etat" role="status"></div>
+    </div>
+    <button id="cert" type="button" hidden>🏆 الشهادة التقديرية والتحفيزية</button>
+    <button id="out" type="button">🚪 تسجيل الخروج</button>
   </section>
-
   <p id="msg" role="alert"></p>
 </main>
 
@@ -54,10 +78,16 @@ const CLE = "sb_publishable_8WOvjUcLyHAMAc9YnBSiWg_sdKy0Mlr";   // المفتا�
 
 const db = supabase.createClient(URL_PROJET, CLE, {auth:{storage:sessionStorage}});
 const $ = id => document.getElementById(id);
-
-// نفس طريقة تكوين البريد التي استُعملت عند نقل الحسابات
 const email = u => Array.from(new TextEncoder().encode(u.trim().toLowerCase()),
   b => b.toString(16).padStart(2,"0")).join("") + "@eleves.example.com";
+let eleve, resultats = [];
+
+$("star").setAttribute("points", Array.from({length:10}, (_, i) => {
+  const a = Math.PI + i * Math.PI / 5, d = i % 2 ? 4.8 : 12.5;
+  return (83 + d * Math.cos(a)) + "," + (50 + d * Math.sin(a));
+}).join(" "));
+const horloge = () => $("clock").textContent = "📅 " + new Date().toLocaleDateString("fr-DZ") + "   🕒 " + new Date().toLocaleTimeString("fr-DZ");
+horloge(); setInterval(horloge, 1000);
 
 $("login").onsubmit = async e => {
   e.preventDefault();
@@ -65,15 +95,9 @@ $("login").onsubmit = async e => {
   $("go").disabled = true;
   const {error} = await db.auth.signInWithPassword({email: email($("u").value), password: $("p").value});
   $("go").disabled = false;
-  if (error) {
-    $("msg").textContent = error.status === 400
-      ? "اسم المستخدم أو كلمة المرور غير صحيحة."
-      : "تعذر الدخول: " + error.message;
-    return;
-  }
+  if (error) { $("msg").textContent = error.status === 400 ? "اسم المستخدم أو كلمة المرور غير صحيحة." : "تعذر الدخول: " + error.message; return; }
   show();
 };
-
 $("out").onclick = async () => { await db.auth.signOut(); location.reload(); };
 
 // ===== شهادة التلميذ =====
@@ -139,45 +163,61 @@ function telecharger(s, r) {
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(certificat(s, r));
 }
 
+// يمكنك تغيير عبارات الملاحظة والإرشاد هنا
+const conseils = m =>
+  m >= 17 ? ["🌟 نتائج ممتازة، أحسنت.", "👏 واصل التميز وساعد زملاءك."] :
+  m >= 15 ? ["🌟 نتائج حسنة، واصل التألق.", "👏 حافظ على مستواك وواصل العمل بجد واجتهاد."] :
+  m >= 12 ? ["👍 نتائج جيدة.", "📘 ضاعف التمارين لتبلغ مستوى أعلى."] :
+  m >= 10 ? ["🙂 نتائج مقبولة.", "📘 راجع دروسك بانتظام وتدرب أكثر."] :
+            ["⚠️ نتائج دون المستوى.", "💪 لا تيأس، راجع الأساسيات واطلب المساعدة من أستاذك."];
+
 async function show() {
-  const eleve = await db.from("t_eleves").select("*").maybeSingle();
-  const res = await db.from("t_resultats_fasl").select("*").order("saison").order("idresultat");
-  if (eleve.error || res.error || !eleve.data) {
-    $("msg").textContent = "تعذر تحميل النتائج. أعد المحاولة أو اتصل بالأستاذ.";
-    return;
-  }
-  const s = eleve.data;
+  const e = await db.from("t_eleves").select("*").maybeSingle();
+  const r = await db.from("t_resultats_fasl").select("*");
+  if (e.error || r.error || !e.data) { $("msg").textContent = "تعذر تحميل النتائج. أعد المحاولة أو اتصل بالأستاذ."; return; }
+  eleve = e.data;
+  resultats = r.data.filter(x => x.saison === eleve.saison);
   $("login").hidden = true;
   $("space").hidden = false;
-  $("name").textContent = s.nom + " " + s.prenom;
-  $("info").textContent = [s.niveau, s.filiere, s.classe].filter(Boolean).join("، ");
-  $("results").replaceChildren();
-  if (!res.data.length) $("results").textContent = "لم تُسجل نتائج بعد.";
-
-  const champs = [["evaluationcontinue","التقويم المستمر"],["devoir1","الفرض الأول"],["devoir2","الفرض الثاني"],
-    ["moydevoirs","معدل الفروض"],["examen","الاختبار"],["coefficient","المعامل"],["moyenne","المعدل"],["rangclasse","الترتيب في القسم"]];
-  for (const r of res.data) {
-    const h = document.createElement("h2");
-    h.textContent = r.trimestre + " " + r.anneescolaire;
-    const t = document.createElement("table");
-    for (const [k, titre] of champs) {
-      const tr = t.insertRow();
-      if (k === "moyenne") tr.className = "avg";
-      const th = document.createElement("th");
-      th.textContent = titre;
-      tr.append(th);
-      tr.insertCell().textContent = r[k] ?? "—";
-    }
-    $("results").append(h, t);
-    if (r.moyenne !== null && Number(r.moyenne) >= 10) {
-      const bouton = document.createElement("button");
-      bouton.type = "button";
-      bouton.textContent = "تحميل الشهادة";
-      bouton.onclick = () => telecharger(s, r);
-      $("results").append(bouton);
-    }
-  }
+  $("annee").textContent = "📋 السنة الدراسية " + eleve.saison;
+  $("name").textContent = "⏳ مرحبا " + eleve.nom + " " + eleve.prenom;
+  const dernier = [...$("tri").options].map(o => o.value).filter(t => resultats.some(x => x.trimestre === t)).pop();
+  if (dernier) $("tri").value = dernier;
+  afficher();
 }
+
+function afficher() {
+  const trimestre = $("tri").value;
+  const r = resultats.find(x => x.trimestre === trimestre);
+  $("title").textContent = "📘 النتائج الخاصة بـ " + trimestre + (r ? "" : ": لم تسجل بعد");
+  const m = r && r.moyenne !== null ? Number(r.moyenne) : null;
+  const [note, conseil] = m === null ? ["", ""] : conseils(m);
+  const n = v => v === null || v === undefined ? "" : Number(v).toFixed(2);
+  const lignes = [["التقويم المستمر", n(r?.evaluationcontinue)], ["الفرض الأول", n(r?.devoir1)],
+    ["الفرض الثاني", n(r?.devoir2)], ["معدل الفروض", n(r?.moydevoirs)], ["الاختبار", n(r?.examen)],
+    ["المعامل", r?.coefficient ?? ""], ["المعدل", n(m)], ["الملاحظة", note],
+    ["🎓 الإرشاد والتوجيه", conseil], ["الترتيب", r?.rangclasse ?? ""]];
+  $("rows").replaceChildren(...lignes.map(([titre, valeur]) => {
+    const tr = document.createElement("tr"), th = document.createElement("th"), td = document.createElement("td");
+    th.textContent = titre; td.textContent = valeur;
+    if (titre === "المعدل") { td.style.fontWeight = "bold"; td.style.color = m >= 10 ? "green" : "#b3261e"; }
+    tr.append(th, td);
+    return tr;
+  }));
+  $("cert").hidden = !(m >= 10);
+  $("cert").onclick = () => telecharger(eleve, r);
+}
+$("tri").onchange = afficher;
+
+$("send").onclick = async () => {
+  const message = $("texte").value.trim();
+  if (!message) { $("etat").textContent = "اكتب رسالتك أولا."; return; }
+  $("send").disabled = true;
+  const {error} = await db.from("t_messages").insert({ideleve: eleve.ideleve, message});
+  $("send").disabled = false;
+  $("etat").textContent = error ? "تعذر الإرسال، أعد المحاولة." : "تم إرسال رسالتك.";
+  if (!error) $("texte").value = "";
+};
 
 db.auth.getSession().then(({data}) => { if (data.session) show(); });
 </script>
