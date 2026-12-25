@@ -52,6 +52,9 @@ select{font:inherit;padding:8px;width:100%}
     </table></div>
     <button id="save" type="button">حفظ النقاط</button>
     <button id="out" type="button">خروج</button>
+    <h2>📩 رسائل التلاميذ</h2>
+    <button id="maj" type="button">تحديث الرسائل</button>
+    <div id="messages"></div>
   </section>
   <p id="msg" role="alert"></p>
 </main>
@@ -88,7 +91,24 @@ async function ouvrir() {
   $("login").hidden = true;
   $("space").hidden = false;
   charger();
+  lireMessages();
 }
+
+async function lireMessages() {
+  const {data, error} = await db.from("t_messages").select("*").order("date_message", {ascending:false}).limit(100);
+  if (error) { $("messages").textContent = "تعذر تحميل الرسائل."; return; }
+  if (!data.length) { $("messages").textContent = "لا توجد رسائل."; return; }
+  $("messages").replaceChildren(...data.map(m => {
+    const bloc = document.createElement("div"), qui = document.createElement("strong"), texte = document.createElement("p");
+    bloc.style.cssText = "border:1px solid #9db4d4;padding:8px;margin:8px 0";
+    qui.textContent = m.nom + "، " + new Date(m.date_message).toLocaleString("fr-DZ");
+    texte.textContent = m.message;
+    texte.style.whiteSpace = "pre-wrap";
+    bloc.append(qui, texte);
+    return bloc;
+  }));
+}
+$("maj").onclick = lireMessages;
 
 async function charger() {
   choix = [$("classe").selectedIndex, $("tri").selectedIndex];
