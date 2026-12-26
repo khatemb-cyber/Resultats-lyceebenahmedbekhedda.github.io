@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ترقية التلاميذ</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14305c;--paper:#fff;--grid:#dbe7f5;--red:#b3261e;--line:#9db4d4}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 14px;font-family:Tajawal,Tahoma,sans-serif;color:var(--ink);background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+main{max-width:860px;margin:auto;background:var(--paper);border:2px solid var(--ink);border-inline-start:8px double var(--red);padding:22px}
+h1{font-family:Amiri,serif;margin:0 0 18px;font-size:2rem}
+h2{font-size:1.15rem;margin:24px 0 8px}
+label{display:block;margin:12px 0 4px;font-weight:700}
+input{width:100%;padding:11px;font:inherit;border:1px solid var(--line);direction:ltr}
+button{font:inherit;font-weight:700;padding:11px 20px;margin-top:16px;border:0;background:var(--ink);color:#fff;cursor:pointer}
+input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:right}
+td{text-align:center}
+.scroll{overflow-x:auto}
+th{white-space:nowrap}
+td input{width:66px;padding:6px;text-align:center}
+select{font:inherit;padding:8px;width:100%}
+.avg th,.avg td{color:var(--red);font-weight:700;font-size:1.15rem}
+#msg{color:var(--red);min-height:1.4em}
+[hidden]{display:none!important}
+dialog{border:2px solid #1565c0;border-radius:8px;padding:24px;text-align:center;min-width:280px}
+dialog::backdrop{background:#000a}
+dialog select{display:block;width:100%;margin-bottom:10px;font:inherit;padding:8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>ترقية التلاميذ</h1>
+  <form id="login">
+    <label for="u">اسم المستخدم</label>
+    <input id="u" autocomplete="username" autocapitalize="none" required>
+    <label for="p">كلمة المرور</label>
+    <input id="p" type="password" autocomplete="current-password" required>
+    <button id="go">دخول</button>
+  </form>
+  <section id="space" hidden>
+    <label for="saison">الموسم المنتهي</label><select id="saison"></select>
+    <label for="classe">القسم</label><select id="classe"></select>
+    <p id="info"></p>
+    <label for="tous">نفس الحالة لكل من لم يُحدد</label><select id="tous"></select>
+    <div class="scroll"><table>
+      <thead><tr><th>التلميذ</th><th>الحالة</th><th>القسم الجديد</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <button id="save" type="button">تطبيق القرارات</button>
+    <button id="out" type="button">خروج</button>
+  </section>
+  <p id="msg" role="alert"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_PROJET = "https://eaxvvvpokxxctetytgku.supabase.co";
+const CLE = "sb_publishable_8WOvjUcLyHAMAc9YnBSiWg_sdKy0Mlr";   // نفس المفتاح العام
+
+const db = supabase.createClient(URL_PROJET, CLE, {auth:{storage:sessionStorage, storageKey:"admin"}});
+const $ = id => document.getElementById(id);
+const email = u => Array.from(new TextEncoder().encode(u.trim().toLowerCase()),
+  b => b.toString(16).padStart(2,"0")).join("") + "@admin.example.com";
+const suivante = s => s.split("-").map(x => Number(x) + 1).join("-");
+let ins = [], eleves = [], decisions = [];
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  const {error} = await db.auth.signInWithPassword({email: email($("u").value), password: $("p").value});
+  if (error) { $("msg").textContent = "تعذر الدخول: تحقق من اسم المستخدم وكلمة المرور."; return; }
+  ouvrir();
+};
+$("out").onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+async function lire() {
+  const a = await db.from("t_inscriptions").select("*");
+  const b = await db.from("t_eleves").select("*");
+  const c = await db.from("t_decisions").select("*");
+  if (a.error || b.error || c.error) { $("msg").textContent = "تعذر التحميل."; return false; }
+  ins = a.data; eleves = b.data; decisions = c.data;
+  return true;
+}
+
+async function ouvrir() {
+  const r = await db.rpc("est_admin");
+  if (!r.data) { $("msg").textContent = "هذا الحساب ليس حساب الإدارة."; return; }
+  if (!await lire()) return;
+  $("login").hidden = true; $("space").hidden = false; $("msg").textContent = "";
+  const saisons = [...new Set(ins.map(x => x.saison))].sort().reverse();
+  $("saison").replaceChildren(...saisons.map(x => new Option(x)));
+  choisirSaison();
+}
+
+const cle = x => x.niveau + "، " + x.filiere + "، " + x.classe;
+function choisirSaison() {
+  const cles = [...new Set(ins.filter(x => x.saison === $("saison").value).map(cle))].sort();
+  $("classe").replaceChildren(...cles.map(x => new Option(x)));
+  afficher();
+}
+
+const options = niveau => niveau === "السنة الثانية ثانوي"
+  ? ["ينتقل","يعيد","نهاية الدراسة"] : ["ناجح في البكالوريا","يعيد","نهاية الدراسة"];
+const liste = choix => [new Option("— اختر —",""), ...choix.map(x => new Option(x))];
+
+function afficher() {
+  const s = $("saison").value;
+  $("info").textContent = "من موسم " + s + " إلى موسم " + suivante(s);
+  const groupe = ins.filter(x => x.saison === s && cle(x) === $("classe").value)
+    .map(x => ({x, e: eleves.find(e => e.ideleve === x.ideleve)})).filter(g => g.e)
+    .sort((a,b) => (a.e.nom + a.e.prenom).localeCompare(b.e.nom + b.e.prenom, "ar"));
+  $("tous").replaceChildren(...liste(groupe.length ? options(groupe[0].x.niveau) : []));
+  $("rows").replaceChildren();
+  for (const {x, e} of groupe) {
+    const tr = $("rows").insertRow();
+    tr.insertCell().textContent = e.nom + " " + e.prenom;
+    const etat = tr.insertCell(), classe = tr.insertCell();
+    const d = decisions.find(d => d.saison === s && d.ideleve === e.ideleve);
+    if (d) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = "تراجع";
+      b.onclick = async () => {
+        if (!confirm("التراجع عن قرار " + e.nom + " " + e.prenom + "؟")) return;
+        const {error} = await db.rpc("annuler_decision", {p_saison: s, p_ideleve: e.ideleve});
+        await lire(); afficher();
+        $("msg").textContent = error ? error.message : "تم التراجع.";
+      };
+      etat.append(d.decision + " ", b);
+    } else if (e.saison !== s) {
+      etat.textContent = "مسجل في " + e.saison;
+    } else if (["ناجح في البكالوريا","نهاية الدراسة"].includes(e.etat)) {
+      etat.textContent = e.etat;
+    } else {
+      tr.dataset.id = e.ideleve;
+      const sel = document.createElement("select"), inp = document.createElement("input");
+      sel.replaceChildren(...liste(options(x.niveau)));
+      sel.setAttribute("aria-label", "حالة " + e.nom + " " + e.prenom);
+      inp.value = x.classe.replace(/^2/, "3");
+      inp.hidden = true;
+      inp.setAttribute("aria-label", "القسم الجديد");
+      inp.style.width = "90px";
+      sel.onchange = () => inp.hidden = sel.value !== "ينتقل";
+      etat.append(sel); classe.append(inp);
+    }
+  }
+}
+$("saison").onchange = choisirSaison;
+$("classe").onchange = () => { $("msg").textContent = ""; afficher(); };
+$("tous").onchange = () => {
+  for (const sel of $("rows").querySelectorAll("select"))
+    if (!sel.value) { sel.value = $("tous").value; sel.onchange(); }
+};
+
+$("save").onclick = async () => {
+  const s = $("saison").value;
+  const choix = [...$("rows").rows].filter(tr => tr.dataset.id && tr.querySelector("select").value);
+  if (!choix.length) { $("msg").textContent = "حدد حالة تلميذ واحد على الأقل."; return; }
+  if (!confirm("تطبيق " + choix.length + " قرار، من موسم " + s + " إلى " + suivante(s) + "؟")) return;
+  $("save").disabled = true;
+  let fait = 0, erreur = "";
+  for (const tr of choix) {
+    const {error} = await db.rpc("decider", {p_saison: s, p_ideleve: Number(tr.dataset.id),
+      p_decision: tr.querySelector("select").value, p_classe: tr.querySelector("input").value});
+    if (error) { erreur = error.message; break; }
+    fait++;
+  }
+  await lire(); afficher();
+  $("save").disabled = false;
+  $("msg").textContent = "تم تطبيق " + fait + " قرار." + (erreur ? " توقف: " + erreur : "");
+};
+
+db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
+</script>
+</body>
+</html>
