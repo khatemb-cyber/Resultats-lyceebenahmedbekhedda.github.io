@@ -33,6 +33,16 @@ dialog select{display:block;width:100%;margin-bottom:10px;font:inherit;padding:8
 .barre button,#liste button{margin:3px;padding:7px 10px}
 #form input{width:auto;margin:3px}
 [hidden]{display:none!important}
+body.stats>*:not(#pst){display:none!important}
+#pst{max-width:1200px;margin:auto;background:#fff;padding:14px;text-align:center}
+#pst button{color:#fff;margin:6px}#pst .gris{background:#6c757d}#pst .vert{background:#388e3c}
+#pst select{width:auto;margin:6px;display:inline-block}#pst select[hidden]{display:none}
+#pst .info{border:1px solid #999;padding:6px}
+#pst .cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+#pst .cartes div{border:1px solid #ddd;border-radius:5px;padding:8px}#pst .cartes b{display:block;font-size:1.2rem}
+#pst table{width:100%;border-collapse:collapse}#pst th,#pst td{border:1px solid #ccc;padding:5px;text-align:center;width:auto}
+#pst th{background:#1976d2;color:#fff}#pst .fond{background:#e9ecef}#pst p{text-align:right}
+@media print{#pst button,#pst select{display:none}#pst,#pst *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -308,6 +318,52 @@ $("notes").onclick = () => lireCsv(l => {
 });
 const chargerBase = charger;
 charger = async () => { $("grille").hidden = true; $("form").replaceChildren(); await chargerBase(); await liste(); };
+
+// ===== صفحة الإحصائيات =====
+function pageStats(saison, classes, lire) {
+  const n = (t, x, c) => Object.assign(document.createElement(t), {textContent:x ?? "", className:c ?? ""});
+  document.getElementById("pst")?.remove();
+  const page = n("div"); page.id = "pst";
+  const retour = n("button", "⬅ العودة", "gris"), imprimer = n("button", "🖨 طباعة الإحصائيات", "vert");
+  const classe = n("select"), tri = n("select"), info = n("div", "", "info"), zone = n("div");
+  classe.append(...classes.map(c => new Option(c.niveau + "، " + c.filiere + "، " + c.classe)));
+  tri.append(...["الفصل الأول","الفصل الثاني","الفصل الثالث"].map(x => new Option(x)));
+  classe.hidden = classes.length < 2;
+  retour.onclick = () => { page.remove(); document.body.classList.remove("stats"); };
+  imprimer.onclick = () => print();
+  async function dessiner() {
+    const c = classes[classe.selectedIndex];
+    info.textContent = "الموسم الدراسي: " + saison + " | المستوى: " + c.niveau + " | الشعبة: " + c.filiere + " | القسم: " + c.classe + " | الفصل: " + tri.value;
+    const tous = await lire(c, tri.value);
+    const l = tous.filter(e => e.m != null).map(e => ({...e, m:Number(e.m)})).sort((a,b) => b.m - a.m);
+    const nb = l.length, ok = l.filter(e => e.m >= 10).length, m = l.map(e => e.m);
+    const f = x => nb ? x.toFixed(2) : "—", pc = x => nb ? (100 * x / nb).toFixed(1) + "%" : "—";
+    const cartes = n("div", "", "cartes");
+    for (const [t, v, couleur] of [["👥 عدد تلاميذ القسم", tous.length], ["📝 عدد أصحاب النتائج", nb], ["📈 معدل القسم", f(m.reduce((a,b) => a + b, 0) / nb)],
+      ["🏆 أعلى معدل", f(Math.max(...m))], ["📉 أدنى معدل", f(Math.min(...m))], ["🎓 عدد المقبولين", ok, "#198754"],
+      ["❌ عدد غير المقبولين", nb - ok, "#dc3545"], ["📊 نسبة المقبولين", pc(ok), "#198754"], ["📊 نسبة غير المقبولين", pc(nb - ok), "#dc3545"]]) {
+      const d = n("div"), b = n("b", v); b.style.color = couleur || "#1565c0"; d.append(n("small", t), b); cartes.append(d);
+    }
+    const table = n("table");
+    for (const [i, ligne] of [["الترتيب","اللقب","الاسم","المعدل","الملاحظة"], ...l.map(e => [1 + m.filter(x => x > e.m).length, e.nom, e.prenom, e.m.toFixed(2), e.m >= 10 ? "مقبول" : "راسب"])].entries()) {
+      const tr = table.insertRow(); for (const v of ligne) tr.append(n(i ? "td" : "th", v));
+    }
+    const barres = [["المقبولون", ok, "#198754"], ["غير المقبولين", nb - ok, "#dc3545"]].flatMap(([t, x, couleur]) => {
+      const fond = n("div", "", "fond"), plein = n("div");
+      plein.style.cssText = "height:12px;background:" + couleur + ";width:" + (nb ? 100 * x / nb : 0) + "%";
+      fond.append(plein); return [n("p", t + ": " + pc(x)), fond];
+    });
+    zone.replaceChildren(cartes, n("h3", "📋 ترتيب تلاميذ القسم حسب المعدل"), table, n("h3", "📊 نسبة النجاح"), ...barres);
+  }
+  classe.onchange = tri.onchange = dessiner;
+  page.append(retour, n("h2", "📊 إحصائيات القسم"), info, classe, tri, zone, imprimer);
+  document.body.append(page); document.body.classList.add("stats"); scrollTo(0, 0); dessiner();
+}
+$("stats").onclick = () => pageStats(saison, [classes[$("classe").selectedIndex]], async (c, tri) => {
+  const r = await db.from("t_resultats_fasl").select("*").eq("saison", saison).eq("trimestre", tri).in("ideleve", eleves.map(e => e.ideleve));
+  if (r.error) { alert("تعذر تحميل النتائج."); return []; }
+  return eleves.map(e => ({nom:e.nom, prenom:e.prenom, m:r.data.find(x => x.ideleve === e.ideleve)?.moyenne}));
+});
 
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
