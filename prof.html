@@ -365,6 +365,23 @@ $("stats").onclick = () => pageStats(saison, [classes[$("classe").selectedIndex]
   return eleves.map(e => ({nom:e.nom, prenom:e.prenom, m:r.data.find(x => x.ideleve === e.ideleve)?.moyenne}));
 });
 
+// ===== تغيير كلمة المرور =====
+function motDePasse() {
+  const n = (t, p) => Object.assign(document.createElement(t), p);
+  const d = n("dialog"), a = n("input", {type:"password", placeholder:"كلمة المرور الجديدة", autocomplete:"new-password"});
+  const b = n("input", {type:"password", placeholder:"أعد كتابتها", autocomplete:"new-password"}), m = n("p");
+  const ok = n("button", {type:"button", textContent:"حفظ"}), non = n("button", {type:"button", textContent:"إغلاق"});
+  ok.onclick = async () => {
+    if (a.value.length < 8 || a.value !== b.value) { m.textContent = "8 أحرف على الأقل، والخانتان متطابقتان."; return; }
+    const {error} = await db.auth.updateUser({password:a.value});
+    m.textContent = error ? "تعذر التغيير: " + error.message : "تم تغيير كلمة المرور.";
+  };
+  non.onclick = () => d.remove();
+  d.append(a, n("br"), b, m, ok, non); document.body.append(d); d.showModal();
+}
+{ const k = Object.assign(document.createElement("button"), {type:"button", textContent:"🔑 تغيير كلمة المرور", onclick:motDePasse});
+  document.getElementById("out").before(k); }
+
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
 </body>

@@ -402,6 +402,57 @@ function pageStats(saison, classes, lire) {
   document.body.append(page); document.body.classList.add("stats"); scrollTo(0, 0); dessiner();
 }
 
+function listeEleves(voulu) {
+  const c = ouvrirVue("قائمة التلاميذ");
+  const annee = [...new Set(T.affectations.map(a => a.saison))].sort().pop();
+  if ($("an").value !== annee) { c.append("التعديل متاح في موسم " + annee + " فقط، اختره من اللوحة."); return; }
+  const k = choix(T.classes.map(cle), () => listeEleves(k.selectedIndex));
+  k.selectedIndex = voulu || 0;
+  const cl = T.classes[k.selectedIndex];
+  const champ = p => el("input", "", {placeholder:p, ariaLabel:p, autocomplete:"off"});
+  const nom = champ("اللقب"), prenom = champ("الاسم"), user = champ("اسم المستخدم"), pass = champ("كلمة المرور");
+  const ici = () => listeEleves(k.selectedIndex);
+  const ajout = v => db.rpc("ajouter_eleve", {p_nom:v[0], p_prenom:v[1], p_user:v[2], p_pass:v[3], p_niveau:cl.niveau, p_filiere:cl.filiere, p_classe:cl.classe});
+  const fichier = el("input", "", {type:"file", accept:".csv", ariaLabel:"ملف CSV: اللقب، الاسم، اسم المستخدم، كلمة المرور"});
+  fichier.onchange = async () => {
+    const o = await fichier.files[0].arrayBuffer();
+    let t; try { t = new TextDecoder("utf-8", {fatal:true}).decode(o); } catch { t = new TextDecoder("windows-1256").decode(o); }
+    let fait = 0, erreur = "";
+    for (const x of t.split(/\r?\n/).slice(1).filter(x => x.trim())) {
+      const {error} = await ajout(x.split(x.includes(";") ? ";" : ",").map(v => v.trim().replace(/^"|"$/g, "")));
+      if (error) erreur = error.message; else fait++;
+    }
+    await charge(); ici(); $("msg").textContent = "أضيف " + fait + " تلميذ. " + erreur;
+  };
+  c.append(k, el("h3", "➕ إضافة تلميذ"), nom, prenom, user, pass, bouton("إضافة", () => agir(ajout([nom.value, prenom.value, user.value, pass.value]), ici)),
+    el("p", "أو من ملف CSV (اللقب؛ الاسم؛ اسم المستخدم؛ كلمة المرور):"), fichier);
+  const eleves = inscrits().filter(i => cle(i) === cle(cl)).map(i => T.eleves.find(e => e.ideleve === i.ideleve)).sort((a,b) => a.nom.localeCompare(b.nom, "ar"));
+  c.append(tableau(["اللقب","الاسم","اسم المستخدم","كلمة مرور جديدة",""], eleves.map(e => {
+    const a = el("input", "", {value:e.nom}), b = el("input", "", {value:e.prenom}), m = champ("دون تغيير"), d = el("div");
+    d.append(bouton("حفظ", () => agir(db.rpc("modifier_eleve", {p_id:e.ideleve, p_nom:a.value, p_prenom:b.value, p_pass:m.value}), ici)),
+      bouton("حذف", () => confirm("حذف " + e.nom + " " + e.prenom + " نهائيا؟") && agir(db.rpc("supprimer_eleve", {p_id:e.ideleve}), ici)));
+    return [a, b, e.username, m, d];
+  })));
+}
+$("menu").prepend(bouton("👥 قائمة التلاميذ", () => listeEleves()));
+
+// ===== تغيير كلمة المرور =====
+function motDePasse() {
+  const n = (t, p) => Object.assign(document.createElement(t), p);
+  const d = n("dialog"), a = n("input", {type:"password", placeholder:"كلمة المرور الجديدة", autocomplete:"new-password"});
+  const b = n("input", {type:"password", placeholder:"أعد كتابتها", autocomplete:"new-password"}), m = n("p");
+  const ok = n("button", {type:"button", textContent:"حفظ"}), non = n("button", {type:"button", textContent:"إغلاق"});
+  ok.onclick = async () => {
+    if (a.value.length < 8 || a.value !== b.value) { m.textContent = "8 أحرف على الأقل، والخانتان متطابقتان."; return; }
+    const {error} = await db.auth.updateUser({password:a.value});
+    m.textContent = error ? "تعذر التغيير: " + error.message : "تم تغيير كلمة المرور.";
+  };
+  non.onclick = () => d.remove();
+  d.append(a, n("br"), b, m, ok, non); document.body.append(d); d.showModal();
+}
+{ const k = Object.assign(document.createElement("button"), {type:"button", textContent:"🔑 تغيير كلمة المرور", onclick:motDePasse});
+  document.getElementById("out").before(k); }
+
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
 </body>
