@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 body{margin:0;padding:24px 14px;font-family:Tajawal,Tahoma,sans-serif;color:var(--ink);background-color:var(--paper);
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
-main{max-width:860px;margin:auto;background:var(--paper);border:2px solid var(--ink);border-inline-start:8px double var(--red);padding:22px}
+main{max-width:1100px;margin:auto;background:var(--paper);border:2px solid var(--ink);border-inline-start:8px double var(--red);padding:22px}
 h1{font-family:Amiri,serif;margin:0 0 18px;font-size:2rem}
 h2{font-size:1.15rem;margin:24px 0 8px}
 label{display:block;margin:12px 0 4px;font-weight:700}
@@ -37,6 +37,14 @@ body.portail>main{display:none}
 #portail h2{color:#0b6b3a;margin:8px 0 0}
 #portail .choix{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 #portail .choix>*{flex:1 1 120px;margin:0;padding:12px;border-radius:8px;color:#fff;font:inherit;font-weight:700;text-decoration:none;border:0;cursor:pointer}
+#tableauBord,#vue{text-align:center}
+#chiffres{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+#chiffres div{border:1px solid #ddd;border-radius:6px;padding:10px;box-shadow:0 1px 4px #0002}
+#chiffres b{color:#1565c0;font-size:1.3rem}
+#menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+#menu button{margin:0;background:#1976d2}
+#corps>input,#corps>select{width:auto;margin:4px}
+@media print{body{background:#fff}main{border:0;max-width:none}#vue>button,#corps>button,#corps>select,#msg,h1{display:none}table{font-size:10px}@page{size:landscape}}
 </style>
 </head>
 <body>
@@ -62,6 +70,16 @@ body.portail>main{display:none}
     <input id="p" type="password" autocomplete="current-password" required>
     <button id="go">دخول</button>
   </form>
+  <section id="tableauBord" hidden>
+    <h2>🛠 لوحة إدارة النتائج</h2>
+    <label for="an">الموسم الدراسي</label><select id="an"></select>
+    <div id="chiffres"></div><div id="menu"></div>
+    <button type="button" onclick="portail(true)">الرئيسية</button>
+  </section>
+  <section id="vue" hidden>
+    <h2 id="titre"></h2><div id="corps"></div>
+    <button type="button" onclick="accueil()">رجوع إلى اللوحة</button>
+  </section>
   <section id="space" hidden>
     <label for="saison">الموسم المنتهي</label><select id="saison"></select>
     <label for="classe">القسم</label><select id="classe"></select>
@@ -72,7 +90,7 @@ body.portail>main{display:none}
       <tbody id="rows"></tbody>
     </table></div>
     <button id="save" type="button">تطبيق القرارات</button>
-    <button id="retour" type="button">الرئيسية</button>
+    <button id="retour" type="button">رجوع إلى اللوحة</button>
     <button id="out" type="button">خروج</button>
   </section>
   <p id="msg" role="alert"></p>
@@ -99,8 +117,8 @@ $("login").onsubmit = async e => {
 $("out").onclick = async () => { await db.auth.signOut(); location.reload(); };
 $("quitter").onclick = $("out").onclick;
 const portail = visible => { $("portail").hidden = !visible; document.body.classList.toggle("portail", visible); };
-$("gerer").onclick = () => portail(false);
-$("retour").onclick = () => portail(true);
+$("gerer").onclick = () => accueil();
+$("retour").onclick = () => accueil();
 setInterval(() => $("heure").textContent = new Date().toLocaleTimeString("fr-FR"), 1000);
 
 async function lire() {
@@ -116,7 +134,7 @@ async function ouvrir() {
   const r = await db.rpc("est_admin");
   if (!r.data) { $("msg").textContent = "هذا الحساب ليس حساب الإدارة."; return; }
   if (!await lire()) return;
-  $("login").hidden = true; $("space").hidden = false; $("msg").textContent = "";
+  $("login").hidden = true; $("msg").textContent = "";
   const saisons = [...new Set(ins.map(x => x.saison))].sort().reverse();
   $("saison").replaceChildren(...saisons.map(x => new Option(x)));
   choisirSaison();
@@ -200,6 +218,140 @@ $("save").onclick = async () => {
   $("save").disabled = false;
   $("msg").textContent = "تم تطبيق " + fait + " قرار." + (erreur ? " توقف: " + erreur : "");
 };
+
+// ===== لوحة الإدارة =====
+const mention = m => m >= 17 ? "عمل ممتاز" : m >= 15 ? "عمل جيد جدا" : m >= 12 ? "عمل جيد" : "عمل مقبول";
+const conseils = m =>
+  m >= 17 ? ["🌟 نتائج ممتازة، أحسنت.", "👏 واصل التميز وساعد زملاءك."] :
+  m >= 15 ? ["🌟 نتائج حسنة، واصل التألق.", "👏 حافظ على مستواك وواصل العمل بجد واجتهاد."] :
+  m >= 12 ? ["👍 نتائج جيدة.", "📘 ضاعف التمارين لتبلغ مستوى أعلى."] :
+  m >= 10 ? ["🙂 نتائج مقبولة.", "📘 راجع دروسك بانتظام وتدرب أكثر."] :
+            ["⚠️ نتائج دون المستوى.", "💪 لا تيأس، راجع الأساسيات واطلب المساعدة من أستاذك."];
+
+
+let T = {};
+const el = (tag, texte, props) => Object.assign(document.createElement(tag), {textContent: texte ?? ""}, props);
+const bouton = (t, f) => el("button", t, {type:"button", onclick:f});
+const choix = (liste, f) => { const s = el("select", "", {onchange:f}); s.append(...liste.map(x => new Option(x))); return s; };
+const tableau = (tetes, lignes) => {
+  const d = el("div", "", {className:"scroll"}), t = el("table");
+  for (const [i, l] of [tetes, ...lignes].entries()) {
+    const tr = t.insertRow();
+    for (const v of l) { const c = el(i ? "td" : "th"); c.append(v ?? ""); tr.append(c); }
+  }
+  d.append(t); return d;
+};
+const voir = id => { for (const x of ["tableauBord","space","vue"]) $(x).hidden = x !== id; portail(false); };
+async function charge() {
+  for (const n of ["eleves","inscriptions","resultats_fasl","classes","affectations","enseignants"]) {
+    const r = await db.from("t_" + n).select("*");
+    if (r.error) { $("msg").textContent = "تعذر التحميل: " + r.error.message; return false; }
+    T[n] = r.data;
+  }
+  return true;
+}
+const inscrits = () => T.inscriptions.filter(i => i.saison === $("an").value);
+async function accueil() {
+  if (!await charge()) return;
+  const avant = $("an").value;
+  $("an").replaceChildren(...[...new Set(T.inscriptions.map(i => i.saison))].sort().reverse().map(x => new Option(x)));
+  if (avant) $("an").value = avant;
+  compter(); voir("tableauBord");
+}
+function compter() {
+  const i = inscrits();
+  $("chiffres").replaceChildren(...[[i.length,"عدد التلاميذ"], [new Set(i.map(cle)).size,"عدد الأقسام"],
+    [T.resultats_fasl.filter(r => r.saison === $("an").value).length,"عدد النتائج"], [$("an").value,"الموسم الدراسي"]]
+    .map(([n,t]) => { const d = el("div"); d.append(el("b", n), el("br"), t); return d; }));
+}
+function ouvrirVue(titre) { $("titre").textContent = titre + " - " + $("an").value; $("corps").replaceChildren(); $("msg").textContent = ""; voir("vue"); return $("corps"); }
+async function agir(requete, suite) {
+  const {error} = await requete;
+  await charge(); suite();
+  $("msg").textContent = error ? "تعذر التنفيذ: " + error.message : "تم.";
+}
+
+function profs() {
+  const c = ouvrirVue("إسناد الأقسام للأساتذة");
+  const qui = choix(T.enseignants.map(p => p.nom + " " + p.prenom));
+  const quoi = choix(T.classes.map(cle));
+  c.append(qui, quoi, bouton("إسناد", () => {
+    const p = T.enseignants[qui.selectedIndex], k = T.classes[quoi.selectedIndex];
+    if (T.affectations.some(a => a.saison === $("an").value && a.idenseignant === p.idenseignant && cle(a) === cle(k))) { $("msg").textContent = "القسم مسند من قبل."; return; }
+    agir(db.from("t_affectations").insert({idaffectation: Math.max(0, ...T.affectations.map(a => a.idaffectation)) + 1,
+      idenseignant: p.idenseignant, saison: $("an").value, niveau: k.niveau, filiere: k.filiere, classe: k.classe}), profs);
+  }));
+  c.append(tableau(["الأستاذ","القسم",""], T.affectations.filter(a => a.saison === $("an").value).map(a => {
+    const p = T.enseignants.find(p => p.idenseignant === a.idenseignant);
+    return [p.nom + " " + p.prenom, cle(a), bouton("حذف", () => confirm("حذف هذا الإسناد؟") && agir(db.from("t_affectations").delete().eq("idaffectation", a.idaffectation), profs))];
+  })));
+}
+
+function classesVue() {
+  const c = ouvrirVue("الشعب والأقسام والمعاملات");
+  const niv = choix(["السنة الأولى ثانوي","السنة الثانية ثانوي","السنة الثالثة ثانوي"]);
+  const fil = el("input", "", {placeholder:"الشعبة"}), cla = el("input", "", {placeholder:"القسم"});
+  const coef = el("input", "", {type:"number", min:1, max:20, placeholder:"المعامل"});
+  c.append(niv, fil, cla, coef, bouton("إضافة قسم", () => {
+    if (!fil.value.trim() || !cla.value.trim() || !coef.value) { $("msg").textContent = "املأ كل الخانات."; return; }
+    agir(db.from("t_classes").insert({niveau:niv.value, filiere:fil.value.trim(), classe:cla.value.trim(), coefficient:Number(coef.value)}), classesVue);
+  }));
+  c.append(tableau(["المستوى","الشعبة","القسم","المعامل",""], T.classes.map(k => {
+    const cible = q => q.match({niveau:k.niveau, filiere:k.filiere, classe:k.classe});
+    const n = el("input", "", {type:"number", min:1, max:20, value:k.coefficient});
+    n.onchange = () => agir(cible(db.from("t_classes").update({coefficient:Number(n.value)})), classesVue);
+    return [k.niveau, k.filiere, k.classe, n, bouton("حذف", () => {
+      if (T.inscriptions.some(i => cle(i) === cle(k))) { $("msg").textContent = "لا يمكن حذف قسم فيه تلاميذ."; return; }
+      if (confirm("حذف القسم؟")) agir(cible(db.from("t_classes").delete()), classesVue);
+    })];
+  })));
+}
+
+const TRI = ["الفصل الأول","الفصل الثاني","الفصل الثالث"];
+const notes = (i, tri) => T.resultats_fasl.find(r => r.ideleve === i.ideleve && r.saison === i.saison && r.trimestre === tri) || {};
+
+function stats() {
+  const c = ouvrirVue("إحصائيات النتائج"), zone = el("div");
+  const t = choix(TRI, dessiner);
+  function dessiner() {
+    const lignes = [...new Set(inscrits().map(cle))].sort().map(k => {
+      const g = inscrits().filter(i => cle(i) === k);
+      const m = g.map(i => notes(i, t.value).moyenne).filter(x => x != null).map(Number);
+      const nb = (a, b) => m.filter(x => x >= a && x < b).length;
+      return [k, g.length, m.length, m.length ? (m.reduce((a,b) => a + b, 0) / m.length).toFixed(2) : "—",
+        m.length ? Math.round(100 * nb(10, 21) / m.length) + "%" : "—", m.length ? Math.max(...m) : "—", m.length ? Math.min(...m) : "—",
+        nb(0,10), nb(10,12), nb(12,15), nb(15,17), nb(17,21)];
+    });
+    zone.replaceChildren(tableau(["القسم","التلاميذ","لهم معدل","معدل القسم","نسبة النجاح","أعلى","أدنى","دون 10","مقبول","جيد","جيد جدا","ممتاز"], lignes));
+  }
+  c.append(t, zone); dessiner();
+}
+
+function releve(exporter) {
+  const c = ouvrirVue(exporter ? "استخراج نقاط التلاميذ" : "كشف نقاط القسم"), zone = el("div");
+  const k = choix([...new Set(inscrits().map(cle))].sort(), dessiner), t = choix(TRI, dessiner);
+  const tetes = ["التلميذ","التقويم","الفرض 1","الفرض 2","معدل الفروض","الاختبار","المعامل","المعدل","الترتيب","التقدير","الملاحظة","الإرشاد والتوجيه"];
+  let lignes = [];
+  function dessiner() {
+    lignes = inscrits().filter(i => cle(i) === k.value).map(i => {
+      const e = T.eleves.find(e => e.ideleve === i.ideleve), r = notes(i, t.value), m = r.moyenne == null ? null : Number(r.moyenne);
+      return [e.nom + " " + e.prenom, r.evaluationcontinue, r.devoir1, r.devoir2, r.moydevoirs, r.examen, r.coefficient, m, r.rangclasse,
+        ...(m === null ? ["","",""] : [m >= 10 ? mention(m) : "دون المعدل", ...conseils(m)])];
+    }).sort((a,b) => a[0].localeCompare(b[0], "ar"));
+    zone.replaceChildren(tableau(tetes, lignes));
+  }
+  c.append(k, t, exporter ? bouton("تحميل Excel (CSV)", () => {
+    const csv = [tetes, ...lignes].map(l => l.map(v => '"' + String(v ?? "").replace(/"/g, '""').replace(/^[=+\-@]/, "'$&") + '"').join(";")).join("\r\n");
+    const a = el("a", "", {download:"notes.csv", href:URL.createObjectURL(new Blob(["\ufeff" + csv], {type:"text/csv"}))});
+    document.body.append(a); a.click(); a.remove();
+  }) : bouton("طباعة / PDF", () => print()), zone);
+  dessiner();
+}
+
+$("an").onchange = compter;
+for (const [t, f] of [["🎓 ترقية التلاميذ", async () => { await lire(); choisirSaison(); voir("space"); }],
+  ["👨‍🏫 إدارة الأساتذة", profs], ["🏫 الشعب والأقسام والمعاملات", classesVue], ["📊 الإحصائيات", stats],
+  ["📄 كشف نقاط القسم", () => releve(false)], ["📥 استخراج النقاط", () => releve(true)]]) $("menu").append(bouton(t, f));
 
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
