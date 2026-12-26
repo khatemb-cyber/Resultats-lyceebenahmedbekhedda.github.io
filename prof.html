@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 body{margin:0;padding:24px 14px;font-family:Tajawal,Tahoma,sans-serif;color:var(--ink);background-color:var(--paper);
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
-main{max-width:860px;margin:auto;background:var(--paper);border:2px solid var(--ink);border-inline-start:8px double var(--red);padding:22px}
+main{max-width:980px;margin:auto;background:var(--paper);border:2px solid var(--ink);border-inline-start:8px double var(--red);padding:22px}
 h1{font-family:Amiri,serif;margin:0 0 18px;font-size:2rem}
 h2{font-size:1.15rem;margin:24px 0 8px}
 label{display:block;margin:12px 0 4px;font-weight:700}
@@ -30,11 +30,14 @@ select{font:inherit;padding:8px;width:100%}
 dialog{border:2px solid #1565c0;border-radius:8px;padding:24px;text-align:center;min-width:280px}
 dialog::backdrop{background:#000a}
 dialog select{display:block;width:100%;margin-bottom:10px;font:inherit;padding:8px}
+.barre button,#liste button{margin:3px;padding:7px 10px}
+#form input{width:auto;margin:3px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <h1>لوحة الأستاذ</h1>
+  <h1>👨‍🏫 تلاميذ القسم</h1>
   <form id="login">
     <label for="u">اسم المستخدم</label>
     <input id="u" autocomplete="username" autocapitalize="none" required>
@@ -49,11 +52,23 @@ dialog select{display:block;width:100%;margin-bottom:10px;font:inherit;padding:8
     <label for="tri">الفصل</label>
     <select id="tri"><option>الفصل الأول</option><option>الفصل الثاني</option><option>الفصل الثالث</option></select>
     <label for="coef">المعامل</label><input id="coef" type="number" min="1" max="20">
-    <div class="scroll"><table>
+    <div class="barre">
+      <button type="button" id="retour">رجوع</button>
+      <button type="button" id="plus" class="actif" style="background:#198754">➕ إضافة تلميذ</button>
+      <button type="button" id="importer" class="actif">📥 جلب التلاميذ من Excel</button>
+      <button type="button" id="modele" class="actif" style="background:#6f42c1">📄 نموذج Excel فارغ</button>
+      <button type="button" id="kachf" style="background:#fd7e14">🧾 كشف النقاط</button>
+      <button type="button" id="stats" style="background:#20a085">📊 الإحصائيات</button>
+      <button type="button" id="exporter" style="background:#198754">📤 تصدير النتائج Excel</button>
+      <button type="button" id="notes" class="actif">⬆️ استيراد النقاط CSV</button>
+    </div>
+    <div id="form"></div>
+    <div class="scroll"><table><thead><tr><th>#</th><th>اللقب</th><th>الاسم</th><th>اسم المستخدم</th><th>الحالة</th><th>العمليات</th></tr></thead><tbody id="liste"></tbody></table></div>
+    <div id="grille" hidden><div class="scroll"><table>
       <thead><tr><th>التلميذ</th><th>التقويم</th><th>الفرض 1</th><th>الفرض 2</th><th>الاختبار</th><th>المعدل</th><th>الترتيب</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
-    <button id="save" type="button">حفظ النقاط</button>
+    <button id="save" type="button">حفظ النقاط</button></div>
     <button id="changer" type="button">تغيير الموسم</button>
     <button id="out" type="button">خروج</button>
     <h2>📩 رسائل التلاميذ</h2>
@@ -199,6 +214,100 @@ $("save").onclick = async () => {
   $("save").disabled = false;
   $("msg").textContent = "تم حفظ النقاط.";
 };
+
+// ===== تلاميذ القسم =====
+let eleves = [];
+const el = (t, x, p) => Object.assign(document.createElement(t), {textContent:x ?? ""}, p);
+const btn = (x, f, c) => { const b = el("button", x, {type:"button", onclick:f}); b.style.background = c; return b; };
+const dire = x => $("msg").textContent = x;
+const nombre = v => (v ?? "").replace(",", ".").trim();
+function telecharger(nom, lignes) {
+  const csv = lignes.map(l => l.map(v => '"' + String(v ?? "").replace(/"/g, '""').replace(/^[=+\-@]/, "'$&") + '"').join(";")).join("\r\n");
+  const a = el("a", "", {download:nom, href:URL.createObjectURL(new Blob(["\ufeff" + csv], {type:"text/csv"}))});
+  document.body.append(a); a.click(); a.remove();
+}
+function lireCsv(suite) {
+  const f = el("input", "", {type:"file", accept:".csv"});
+  f.onchange = async () => {
+    const octets = await f.files[0].arrayBuffer();
+    let t; try { t = new TextDecoder("utf-8", {fatal:true}).decode(octets); } catch { t = new TextDecoder("windows-1256").decode(octets); }
+    const l = t.replace(/^\ufeff/, "").split(/\r?\n/).filter(x => x.trim());
+    const sep = l[0].includes(";") ? ";" : ",";
+    suite(l.slice(1).map(x => x.split(sep).map(v => v.trim().replace(/^"|"$/g, ""))));
+  };
+  f.click();
+}
+const ajouter = (nom, prenom, user, pass) => {
+  const c = classes[$("classe").selectedIndex];
+  return db.rpc("ajouter_eleve", {p_nom:nom, p_prenom:prenom, p_user:user, p_pass:pass, p_niveau:c.niveau, p_filiere:c.filiere, p_classe:c.classe});
+};
+const voirGrille = id => {
+  $("grille").hidden = false;
+  for (const tr of $("rows").rows) tr.hidden = !!id && Number(tr.dataset.id) !== id;
+  $("grille").scrollIntoView();
+};
+async function liste() {
+  const ids = [...$("rows").rows].map(tr => Number(tr.dataset.id));
+  const r = await db.from("t_eleves").select("*").in("ideleve", ids).order("nom").order("prenom");
+  if (r.error) { dire(r.error.message); return; }
+  eleves = r.data;
+  const actif = saison === derniere;
+  for (const x of document.querySelectorAll(".actif")) x.hidden = !actif;
+  $("liste").replaceChildren(...eleves.map((e, n) => {
+    const tr = el("tr");
+    for (const v of [n + 1, e.nom, e.prenom, e.username, e.etat]) tr.append(el("td", v));
+    const td = el("td");
+    td.append(btn("📋 النتائج", () => voirGrille(e.ideleve), "#fd7e14"));
+    if (actif) td.append(btn("✏️ تعديل", () => formulaire(e), "#b8860b"), btn("🗑 حذف", async () => {
+      if (!confirm("حذف " + e.nom + " " + e.prenom + " نهائيا؟")) return;
+      const {error} = await db.rpc("supprimer_eleve", {p_id:e.ideleve});
+      await charger(); dire(error ? error.message : "تم الحذف.");
+    }, "#dc3545"));
+    tr.append(td); return tr;
+  }));
+}
+function formulaire(e) {
+  const champ = (p, v) => el("input", "", {placeholder:p, value:v ?? "", ariaLabel:p});
+  const nom = champ("اللقب", e?.nom), prenom = champ("الاسم", e?.prenom), user = champ("اسم المستخدم", e?.username);
+  const pass = champ(e ? "كلمة مرور جديدة (اختياري)" : "كلمة المرور", "");
+  user.disabled = !!e;
+  $("form").replaceChildren(nom, prenom, user, pass, btn("حفظ", async () => {
+    const {error} = e ? await db.rpc("modifier_eleve", {p_id:e.ideleve, p_nom:nom.value, p_prenom:prenom.value, p_pass:pass.value})
+      : await ajouter(nom.value, prenom.value, user.value, pass.value);
+    if (error) { dire(error.message); return; }
+    $("form").replaceChildren(); await charger(); dire("تم الحفظ.");
+  }, "#198754"), btn("إلغاء", () => $("form").replaceChildren(), "#6c757d"));
+}
+$("retour").onclick = () => $("changer").click();
+$("plus").onclick = () => formulaire();
+$("modele").onclick = () => telecharger("modele_eleves.csv", [["اللقب","الاسم","اسم المستخدم","كلمة المرور"]]);
+$("importer").onclick = () => lireCsv(async l => {
+  let fait = 0; const erreurs = [];
+  for (const x of l) { const {error} = await ajouter(...x); if (error) erreurs.push(error.message); else fait++; }
+  await charger(); dire("أضيف " + fait + " تلميذ." + (erreurs.length ? " أخطاء " + erreurs.length + ": " + erreurs[0] : ""));
+});
+$("kachf").onclick = () => $("grille").hidden ? voirGrille() : $("grille").hidden = true;
+$("stats").onclick = () => {
+  const m = [...$("rows").rows].map(tr => parseFloat(tr.cells[5].textContent)).filter(x => !isNaN(x));
+  dire(!m.length ? "لا توجد معدلات بعد." : "عدد المعدلات: " + m.length + "، معدل القسم: " + (m.reduce((a,b) => a + b, 0) / m.length).toFixed(2) +
+    "، نسبة النجاح: " + Math.round(100 * m.filter(x => x >= 10).length / m.length) + "%، أعلى: " + Math.max(...m) + "، أدنى: " + Math.min(...m));
+};
+$("exporter").onclick = () => telecharger("notes.csv", [["اسم المستخدم","التقويم","الفرض 1","الفرض 2","الاختبار","المعدل","الترتيب","التلميذ"],
+  ...[...$("rows").rows].map(tr => [eleves.find(e => e.ideleve === Number(tr.dataset.id))?.username,
+    ...[...tr.querySelectorAll("input")].map(i => i.value), tr.cells[5].textContent, tr.cells[6].textContent, tr.cells[0].textContent])]);
+$("notes").onclick = () => lireCsv(l => {
+  let fait = 0;
+  for (const [user, ...v] of l) {
+    const e = eleves.find(e => e.username === user.toLowerCase());
+    const tr = e && [...$("rows").rows].find(tr => Number(tr.dataset.id) === e.ideleve);
+    if (!tr) continue;
+    [...tr.querySelectorAll("input")].forEach((i, k) => { if (nombre(v[k]) !== "") i.value = nombre(v[k]); });
+    tr.dataset.modifie = "1"; modifie = true; fait++;
+  }
+  voirGrille(); dire("تم ملء نقاط " + fait + " تلميذ. راجعها ثم اضغط «حفظ النقاط».");
+});
+const chargerBase = charger;
+charger = async () => { $("grille").hidden = true; $("form").replaceChildren(); await chargerBase(); await liste(); };
 
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
