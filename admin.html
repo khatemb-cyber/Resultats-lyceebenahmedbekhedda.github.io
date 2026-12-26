@@ -453,6 +453,55 @@ function motDePasse() {
 { const k = Object.assign(document.createElement("button"), {type:"button", textContent:"🔑 تغيير كلمة المرور", onclick:motDePasse});
   document.getElementById("out").before(k); }
 
+// ===== توليد كلمات مرور القسم =====
+function pageMdp(classes, lire) {
+  const n = (t, x) => Object.assign(document.createElement(t), {textContent:x ?? ""});
+  document.getElementById("pst")?.remove();
+  const page = n("div"); page.id = "pst";
+  const classe = n("select"), zone = n("div"), info = n("p");
+  const retour = n("button", "⬅ العودة"), generer = n("button", "🔑 توليد كلمات جديدة"), pdf = n("button", "🖨 طباعة / حفظ PDF");
+  retour.className = "gris"; generer.className = pdf.className = "vert"; pdf.hidden = true;
+  classe.append(...classes.map(c => new Option(c.niveau + "، " + c.filiere + "، " + c.classe)));
+  let aSauver = false, occupe = false;
+  const garder = e => { if (aSauver || occupe) e.preventDefault(); };
+  addEventListener("beforeunload", garder);
+  retour.onclick = () => {
+    if (occupe || (aSauver && !confirm("لم تحفظ القائمة PDF بعد، ولن تظهر الكلمات مرة أخرى. هل تخرج؟"))) return;
+    removeEventListener("beforeunload", garder); page.remove(); document.body.classList.remove("stats");
+  };
+  classe.onchange = () => { if (!aSauver) { zone.replaceChildren(); pdf.hidden = true; info.textContent = ""; } };
+  pdf.onclick = () => { print(); aSauver = false; classe.disabled = false; };
+  generer.onclick = async () => {
+    if (aSauver) { info.textContent = "احفظ القائمة الحالية PDF أولا."; return; }
+    const eleves = await lire(classes[classe.selectedIndex]);
+    if (!eleves.length || !confirm("ستتغير كلمات مرور " + eleves.length + " تلميذ، ولن تعمل القديمة. هل تواصل؟")) return;
+    occupe = true; generer.disabled = classe.disabled = true;
+    const table = n("table"), titre = n("h3", "ثانوية الشهيد بن احمد بخدة زمورة - " + classe.value);
+    const entete = table.insertRow(); for (const v of ["التلميذ","اسم المستخدم","كلمة المرور الجديدة"]) entete.append(n("th", v));
+    zone.replaceChildren(titre, n("p", "الموقع: khatemb-cyber.github.io"), table);
+    let erreurs = 0;
+    for (const e of eleves) {
+      const lettres = "abcdefghjkmnpqrstuvwxyz23456789";
+      const mdp = Array.from(crypto.getRandomValues(new Uint32Array(8)), x => lettres[x % lettres.length]).join("");
+      const {error} = await db.rpc("modifier_eleve", {p_id:e.ideleve, p_nom:e.nom, p_prenom:e.prenom, p_pass:mdp});
+      if (error) erreurs++;
+      const tr = table.insertRow(); tr.style.breakInside = "avoid";
+      for (const v of [e.nom + " " + e.prenom, e.username, error ? "لم تتغير" : mdp]) tr.append(n("td", v));
+      info.textContent = "تم " + (table.rows.length - 1) + " من " + eleves.length + (erreurs ? "، أخطاء: " + erreurs : "");
+    }
+    occupe = false; generer.disabled = false; aSauver = true; pdf.hidden = false;
+  };
+  page.append(retour, n("h2", "🔑 كلمات مرور التلاميذ"), classe, generer, pdf, info, zone);
+  document.body.append(page); document.body.classList.add("stats"); scrollTo(0, 0);
+}
+$("menu").append(bouton("🔑 كلمات مرور الأقسام", () => {
+  const annee = [...new Set(T.affectations.map(a => a.saison))].sort().pop();
+  if ($("an").value !== annee) { alert("اختر موسم " + annee); return; }
+  const vus = new Map(inscrits().map(i => [cle(i), i]));
+  pageMdp([...vus.keys()].sort().map(k => vus.get(k)), async c => { await charge();
+    return inscrits().filter(i => cle(i) === cle(c)).map(i => T.eleves.find(e => e.ideleve === i.ideleve)); });
+}));
+
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
 </body>
