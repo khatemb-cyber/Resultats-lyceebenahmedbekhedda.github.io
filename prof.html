@@ -27,6 +27,9 @@ select{font:inherit;padding:8px;width:100%}
 .avg th,.avg td{color:var(--red);font-weight:700;font-size:1.15rem}
 #msg{color:var(--red);min-height:1.4em}
 [hidden]{display:none!important}
+dialog{border:2px solid #1565c0;border-radius:8px;padding:24px;text-align:center;min-width:280px}
+dialog::backdrop{background:#000a}
+dialog select{display:block;width:100%;margin-bottom:10px;font:inherit;padding:8px}
 </style>
 </head>
 <body>
@@ -51,18 +54,24 @@ select{font:inherit;padding:8px;width:100%}
       <tbody id="rows"></tbody>
     </table></div>
     <button id="save" type="button">حفظ النقاط</button>
+    <button id="changer" type="button">تغيير الموسم</button>
     <button id="out" type="button">خروج</button>
     <h2>📩 رسائل التلاميذ</h2>
     <button id="maj" type="button">تحديث الرسائل</button>
     <div id="messages"></div>
   </section>
   <p id="msg" role="alert"></p>
+  <dialog id="choixSaison">
+    <h3>اختر الموسم الدراسي</h3>
+    <select id="saison"></select>
+    <button id="entrer" type="button">دخول</button>
+  </dialog>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const URL_PROJET = "https://eaxvvvpokxxctetytgku.supabase.co";
-const CLE = "sb_publishable_8WOvjUcLyHAMAc9YnBSiWg_sdKy0Mlr";   // نفس المفتاح العام المستعمل في index.html
+const CLE = "yTGaZS66";   // نفس المفتاح العام المستعمل في index.html
 
 const db = supabase.createClient(URL_PROJET, CLE, {auth:{storage:sessionStorage, storageKey:"prof"}});
 const $ = id => document.getElementById(id);
@@ -80,19 +89,36 @@ $("login").onsubmit = async e => {
 };
 $("out").onclick = async () => { await db.auth.signOut(); location.reload(); };
 
+let affectations = [], saison = "", derniere = "";
 async function ouvrir() {
   const p = await db.from("t_enseignants").select("*").maybeSingle();
   const a = await db.from("t_affectations").select("*");
   if (p.error || a.error || !p.data || !a.data.length) { $("msg").textContent = "هذا الحساب ليس حساب أستاذ."; return; }
-  const saison = a.data.map(x => x.saison).sort().pop();
-  classes = a.data.filter(x => x.saison === saison);
-  $("classe").replaceChildren(...classes.map((c,i) => new Option(c.niveau + "، " + c.filiere + "، " + c.classe + " (" + c.saison + ")", i)));
+  affectations = a.data;
+  const saisons = [...new Set(a.data.map(x => x.saison))].sort().reverse();
+  derniere = saisons[0];
   $("name").textContent = p.data.nom + " " + p.data.prenom;
   $("login").hidden = true;
+  $("saison").replaceChildren(...saisons.map(x => new Option(x)));
+  $("choixSaison").showModal();
+}
+$("entrer").onclick = () => {
+  saison = $("saison").value;
+  classes = affectations.filter(x => x.saison === saison);
+  $("classe").replaceChildren(...classes.map((c,i) => new Option(c.niveau + "، " + c.filiere + "، " + c.classe + " (" + c.saison + ")", i)));
+  $("choixSaison").close();
   $("space").hidden = false;
+  $("save").hidden = saison !== derniere;
+  $("msg").textContent = saison !== derniere ? "موسم سابق: للقراءة فقط." : "";
   charger();
   lireMessages();
-}
+};
+$("choixSaison").oncancel = e => e.preventDefault();
+$("changer").onclick = () => {
+  if (modifie && !confirm("توجد نقاط غير محفوظة. هل تريد تركها؟")) return;
+  modifie = false;
+  $("choixSaison").showModal();
+};
 
 async function lireMessages() {
   const {data, error} = await db.from("t_messages").select("*").order("date_message", {ascending:false}).limit(100);
@@ -115,8 +141,11 @@ async function charger() {
   modifie = false;
   $("rows").replaceChildren();
   const c = classes[choix[0]];
+  const ins = await db.from("t_inscriptions").select("ideleve")
+    .match({saison:c.saison, niveau:c.niveau, filiere:c.filiere, classe:c.classe});
+  if (ins.error) { $("msg").textContent = ins.error.message; return; }
   const el = await db.from("t_eleves").select("ideleve,nom,prenom")
-    .match({saison:c.saison, niveau:c.niveau, filiere:c.filiere, classe:c.classe}).order("nom").order("prenom");
+    .in("ideleve", ins.data.map(x => x.ideleve)).order("nom").order("prenom");
   if (el.error) { $("msg").textContent = el.error.message; return; }
   const res = await db.from("t_resultats_fasl").select("*")
     .eq("saison", c.saison).eq("trimestre", $("tri").value).in("ideleve", el.data.map(e => e.ideleve));
@@ -130,7 +159,7 @@ async function charger() {
     tr.insertCell().textContent = e.nom + " " + e.prenom;
     for (const k of champs) {
       const i = document.createElement("input");
-      Object.assign(i, {type:"number", min:0, max:20, step:"0.01", value: r[k] ?? ""});
+      Object.assign(i, {disabled: saison !== derniere, type:"number", min:0, max:20, step:"0.01", value: r[k] ?? ""});
       i.setAttribute("aria-label", k + " " + e.nom + " " + e.prenom);
       i.oninput = () => { tr.dataset.modifie = "1"; modifie = true; };
       tr.insertCell().append(i);
@@ -161,7 +190,7 @@ $("save").onclick = async () => {
   $("save").disabled = true;
   for (const tr of lignes) {
     const [cont,d1,d2,ex] = [...tr.querySelectorAll("input")].map(i => i.value === "" ? null : Number(i.value));
-    const {error} = await db.rpc("saisir_notes", {p_ideleve:Number(tr.dataset.id), p_trimestre:$("tri").value,
+    const {error} = await db.rpc("saisir_notes", {p_saison:saison, p_ideleve:Number(tr.dataset.id), p_trimestre:$("tri").value,
       p_cont:cont, p_d1:d1, p_d2:d2, p_examen:ex, p_coef:Number($("coef").value)});
     if (error) { $("msg").textContent = "توقف الحفظ: " + error.message; $("save").disabled = false; return; }
     delete tr.dataset.modifie;
