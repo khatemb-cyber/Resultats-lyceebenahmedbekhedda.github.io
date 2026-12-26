@@ -30,6 +30,9 @@ tbody tr:nth-child(even){background:#f7faff}
 .note h3{color:#1565c0;margin:4px}
 #msg,#etat{color:#b3261e;min-height:1.4em}
 [hidden]{display:none!important}
+dialog{border:2px solid #1565c0;border-radius:8px;padding:24px;text-align:center;min-width:280px}
+dialog::backdrop{background:#000a}
+dialog select{display:block;width:100%;margin-bottom:10px;font:inherit;padding:8px}
 </style>
 </head>
 <body>
@@ -66,9 +69,15 @@ tbody tr:nth-child(even){background:#f7faff}
       <div id="etat" role="status"></div>
     </div>
     <button id="cert" type="button" hidden>🏆 الشهادة التقديرية والتحفيزية</button>
+    <button id="changer" type="button">📅 تغيير الموسم</button>
     <button id="out" type="button">🚪 تسجيل الخروج</button>
   </section>
   <p id="msg" role="alert"></p>
+  <dialog id="choixSaison">
+    <h3>اختر الموسم الدراسي</h3>
+    <select id="saison"></select>
+    <button id="entrer" type="button">دخول</button>
+  </dialog>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -181,20 +190,31 @@ const conseils = m =>
   m >= 10 ? ["🙂 نتائج مقبولة.", "📘 راجع دروسك بانتظام وتدرب أكثر."] :
             ["⚠️ نتائج دون المستوى.", "💪 لا تيأس، راجع الأساسيات واطلب المساعدة من أستاذك."];
 
+let fiche, inscriptions = [], tous = [];
 async function show() {
   const e = await db.from("t_eleves").select("*").maybeSingle();
   const r = await db.from("t_resultats_fasl").select("*");
-  if (e.error || r.error || !e.data) { $("msg").textContent = "تعذر تحميل النتائج. أعد المحاولة أو اتصل بالأستاذ."; return; }
-  eleve = e.data;
-  resultats = r.data.filter(x => x.saison === eleve.saison);
+  const i = await db.from("t_inscriptions").select("*").order("saison", {ascending:false});
+  if (e.error || r.error || i.error || !e.data || !i.data.length) { $("msg").textContent = "تعذر تحميل النتائج. أعد المحاولة أو اتصل بالأستاذ."; return; }
+  fiche = e.data; tous = r.data; inscriptions = i.data;
   $("login").hidden = true;
+  $("saison").replaceChildren(...inscriptions.map(x => new Option(x.saison)));
+  $("choixSaison").showModal();
+}
+$("entrer").onclick = () => {
+  const insc = inscriptions[$("saison").selectedIndex];
+  eleve = {...fiche, ...insc};
+  resultats = tous.filter(x => x.saison === insc.saison);
+  $("choixSaison").close();
   $("space").hidden = false;
-  $("annee").textContent = "📋 السنة الدراسية " + eleve.saison;
+  $("annee").textContent = "📋 السنة الدراسية " + insc.saison;
   $("name").textContent = "⏳ مرحبا " + eleve.nom + " " + eleve.prenom;
   const dernier = [...$("tri").options].map(o => o.value).filter(t => resultats.some(x => x.trimestre === t)).pop();
-  if (dernier) $("tri").value = dernier;
+  $("tri").value = dernier || $("tri").options[0].value;
   afficher();
-}
+};
+$("choixSaison").oncancel = e => e.preventDefault();
+$("changer").onclick = () => $("choixSaison").showModal();
 
 function afficher() {
   const trimestre = $("tri").value;
