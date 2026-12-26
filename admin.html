@@ -286,6 +286,13 @@ function profs() {
   const c = ouvrirVue("إسناد الأقسام للأساتذة");
   const qui = choix(T.enseignants.map(p => p.nom + " " + p.prenom));
   const quoi = choix(T.classes.map(cle));
+  const champ = (p, type) => el("input", "", {placeholder:p, ariaLabel:p, type:type || "text", autocomplete:"off"});
+  const nom = champ("اللقب"), prenom = champ("الاسم"), user = champ("اسم المستخدم"), pass = champ("كلمة المرور", "password");
+  c.append(el("h3", "➕ إضافة أستاذ"), nom, prenom, user, pass, bouton("إضافة", () =>
+    agir(db.rpc("ajouter_enseignant", {p_nom:nom.value, p_prenom:prenom.value, p_user:user.value, p_pass:pass.value}), profs)));
+  c.append(tableau(["الأستاذ",""], T.enseignants.map(p => [p.nom + " " + p.prenom, bouton("حذف", () =>
+    confirm("حذف حساب " + p.nom + " " + p.prenom + " وكل إسناداته نهائيا؟") && agir(db.rpc("supprimer_enseignant", {p_id:p.idenseignant}), profs))])));
+  c.append(el("h3", "🏫 إسناد قسم"));
   c.append(qui, quoi, bouton("إسناد", () => {
     const p = T.enseignants[qui.selectedIndex], k = T.classes[quoi.selectedIndex];
     if (T.affectations.some(a => a.saison === $("an").value && a.idenseignant === p.idenseignant && cle(a) === cle(k))) { $("msg").textContent = "القسم مسند من قبل."; return; }
