@@ -382,6 +382,23 @@ function motDePasse() {
 { const k = Object.assign(document.createElement("button"), {type:"button", textContent:"🔑 تغيير كلمة المرور", onclick:motDePasse});
   document.getElementById("out").before(k); }
 
+// ===== تنبيه عند تشابه الاسم واللقب =====
+const rpcBase = db.rpc.bind(db);
+db.rpc = async (fn, a) => {
+  if (fn === "ajouter_eleve") {
+    const cle = t => t.toLowerCase().replace(/\s/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+    const {data, error} = await db.from("t_eleves").select("nom,prenom,username,classe,saison");
+    if (error) return {error};
+    const annee = data.map(e => e.saison).sort().pop();
+    const s = data.filter(e => e.saison === annee && cle(e.nom) === cle(a.p_nom) && cle(e.prenom) === cle(a.p_prenom));
+    if (s.length && !confirm("يوجد تلميذ بنفس الاسم واللقب: " + a.p_nom + " " + a.p_prenom + "\n" +
+        s.map(e => "القسم: " + e.classe + "، المستخدم: " + e.username).join("\n") +
+        "\nهل هو تلميذ آخر؟ (موافق = أضفه)"))
+      return {error: {message: "لم تتم إضافة " + a.p_nom + " " + a.p_prenom}};
+  }
+  return rpcBase(fn, a);
+};
+
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
 </body>
