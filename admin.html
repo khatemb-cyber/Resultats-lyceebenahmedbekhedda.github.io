@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>فضاء المدير</title>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#14305c;--paper:#fff;--grid:#dbe7f5;--red:#b3261e;--line:#9db4d4}
 *{box-sizing:border-box}
@@ -56,6 +57,18 @@ body.stats>*:not(#pst){display:none!important}
 #pst th{background:#1976d2;color:#fff}#pst .fond{background:#e9ecef}#pst p{text-align:right}
 @media print{#pst button,#pst select{display:none}#pst,#pst *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 #corps td input:not([type=number]){width:100%;min-width:150px;text-align:right}
+.espace{text-align:center;margin:18px 0 8px}
+.espace span{display:inline-block;font-family:Amiri,'Traditional Arabic',serif;font-weight:700;font-size:2.1rem;line-height:1.6;color:#fff;padding:2px 38px;border-radius:40px;background:linear-gradient(to right,#0b7a3b,#1976d2);border:3px double #f3d98b;box-shadow:0 4px 14px #0003}
+#entete header{background:linear-gradient(to right,#0b7a3b,#1976d2);color:#fff;border-radius:5px;padding:12px;line-height:1.7;text-align:center;font-family:Tajawal,Tahoma,Arial,sans-serif}
+#entete header h1,#entete header h2{margin:0;font-family:inherit;font-size:1.05rem;color:#fff}
+#entete header svg{width:48px;height:32px}#entete small{display:block}
+#entete:has(~#login[hidden]){display:none}
+h1:has(~#login:not([hidden])){display:none}
+body:has(#login:not([hidden])){background:#f2f2f2;padding:12px}
+main:has(#login:not([hidden])){max-width:1100px;border:0;border-radius:6px;padding:12px;box-shadow:0 1px 8px #0002}
+#login:not([hidden]){max-width:340px;margin:12px auto;text-align:right}
+#login input{border:1px solid #999;border-radius:4px}
+#login button{background:#1565c0;border-radius:4px}
 </style>
 </head>
 <body>
@@ -73,6 +86,14 @@ body.stats>*:not(#pst){display:none!important}
   <hr><small>© جميع الحقوق محفوظة</small>
 </div>
 <main>
+  <div id="entete"><header>
+    <svg viewBox="0 0 150 100" role="img" aria-label="العلم الجزائري"><rect width="75" height="100" fill="#006233"/><rect x="75" width="75" height="100" fill="#fff"/><mask id="hm"><rect width="150" height="100" fill="#fff"/><circle cx="81.25" cy="50" r="20" fill="#000"/></mask><circle cx="75" cy="50" r="25" fill="#d21034" mask="url(#hm)"/><polygon points="70.50,50.00 79.12,47.18 79.14,38.11 84.48,45.43 93.11,42.65 87.80,50.00 93.11,57.35 84.48,54.57 79.14,61.89 79.12,52.82" fill="#d21034"/></svg>
+    <h1>الجمهورية الجزائرية الديمقراطية الشعبية</h1>
+    <h2>وزارة التربية الوطنية</h2>
+    <h2>ثانوية الشهيد بن أحمد بخدة - زمورة</h2>
+    <h2>منصة عرض نتائج مادة الرياضيات</h2>
+    <small id="hl"></small>
+  </header><div class="espace"><span>✦ فضاء المدير ✦</span></div></div>
   <h1>ثانوية الشهيد بن احمد بخدة زمورة</h1>
   <form id="login">
     <label for="u">اسم المستخدم</label>
@@ -529,5 +550,6 @@ db.rpc = async (fn, a) => {
 
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
+<script>setInterval(() => { const d = new Date(); document.getElementById("hl").textContent = "📅 " + d.toLocaleDateString("fr-DZ") + "   🕒 " + d.toLocaleTimeString("fr-DZ"); }, 1000);</script>
 </body>
 </html>
