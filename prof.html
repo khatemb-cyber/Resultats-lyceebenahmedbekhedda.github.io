@@ -423,5 +423,26 @@ db.rpc = async (fn, a) => {
 db.auth.getSession().then(({data}) => { if (data.session) ouvrir(); });
 </script>
 <script>setInterval(() => { const d = new Date(); document.getElementById("hl").textContent = "📅 " + d.toLocaleDateString("fr-DZ") + "   🕒 " + d.toLocaleTimeString("fr-DZ"); }, 1000);</script>
+<script>
+// ===== عين لإظهار كلمة المرور =====
+function oeil(i) {
+  if (i.dataset.oeil) return;
+  i.dataset.oeil = "1";
+  const boite = document.createElement("span"), b = document.createElement("button");
+  boite.style.cssText = "position:relative;vertical-align:middle;display:" + (i.closest("#login") ? "block" : "inline-block");
+  i.before(boite); boite.append(i, b);
+  i.style.paddingRight = "44px";
+  b.type = "button"; b.textContent = "👁"; b.setAttribute("aria-label", "إظهار كلمة المرور");
+  b.style.cssText = "position:absolute;right:4px;top:50%;transform:translateY(-50%);margin:0;padding:4px 6px;border:0;background:transparent;color:#14305c;font-size:1.2rem;cursor:pointer";
+  b.onclick = () => {
+    const voir = i.type === "password";
+    i.type = voir ? "text" : "password";
+    b.textContent = voir ? "🙈" : "👁";
+    b.setAttribute("aria-label", voir ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
+  };
+}
+const yeux = () => document.querySelectorAll('input[type=password]').forEach(oeil);
+yeux(); new MutationObserver(yeux).observe(document.body, {childList:true, subtree:true});
+</script>
 </body>
 </html>
