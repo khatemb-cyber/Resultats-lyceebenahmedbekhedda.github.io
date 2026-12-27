@@ -85,7 +85,7 @@ body.stats>*:not(#pst){display:none!important}
     <h2>🛠 لوحة إدارة النتائج</h2>
     <label for="an">الموسم الدراسي</label><select id="an"></select>
     <div id="chiffres"></div><div id="menu"></div>
-    <button type="button" onclick="portail(true)">الرئيسية</button>
+    <button type="button" onclick="location.href='index.html'">الرئيسية</button>
     <button id="out" type="button">خروج</button>
   </section>
   <section id="vue" hidden>
@@ -152,7 +152,7 @@ async function ouvrir() {
   $("saison").replaceChildren(...saisons.map(x => new Option(x)));
   choisirSaison();
   $("heure").textContent = new Date().toLocaleTimeString("fr-FR");
-  portail(true);
+  accueil();
 }
 
 const cle = x => x.niveau + "، " + x.filiere + "، " + x.classe;
@@ -320,10 +320,16 @@ function classesVue() {
     const cible = q => q.match({niveau:k.niveau, filiere:k.filiere, classe:k.classe});
     const n = el("input", "", {type:"number", min:1, max:20, value:k.coefficient});
     n.onchange = () => agir(cible(db.from("t_classes").update({coefficient:Number(n.value)})), classesVue);
-    return [k.niveau, k.filiere, k.classe, n, bouton("حذف", () => {
+    const fi = el("input", "", {value:k.filiere, ariaLabel:"الشعبة"}), cl = el("input", "", {value:k.classe, ariaLabel:"القسم"});
+    const actions = el("div");
+    actions.append(bouton("حفظ الاسم", () => confirm("تغيير اسم القسم في كل المواسم؟") &&
+      agir(db.rpc("renommer_classe", {p_niveau:k.niveau, p_filiere:k.filiere, p_classe:k.classe, p_nf:fi.value, p_nc:cl.value}), classesVue)));
+    const ligne = [k.niveau, fi, cl, n, actions];
+    actions.append(bouton("حذف", () => {
       if (T.inscriptions.some(i => cle(i) === cle(k))) { $("msg").textContent = "لا يمكن حذف قسم فيه تلاميذ."; return; }
       if (confirm("حذف القسم؟")) agir(cible(db.from("t_classes").delete()), classesVue);
-    })];
+    }));
+    return ligne;
   })));
 }
 
